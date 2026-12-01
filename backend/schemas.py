@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -5,7 +6,6 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
-    field_validator,
 )
 
 class LoginRequest(BaseModel):
@@ -17,14 +17,6 @@ class LoginResponse(BaseModel):
     user: str
     role: str
     token: str
-
-
-class UserResponse(BaseModel):
-    id: int
-    username: str
-    role: str
-
-    model_config = ConfigDict(from_attributes=True)
 
 
 class RobotResponse(BaseModel):
@@ -67,17 +59,7 @@ class TaskCreate(BaseModel):
         ),
     ]
     zone: NonEmptyString
-
     priority: Literal["Обычный", "Высокий"] = "Обычный"
-
-    @field_validator("priority")
-    @classmethod
-    def validate_priority(cls, value: str) -> str:
-        if value not in ("Обычный", "Высокий"):
-            raise ValueError(
-                "Приоритет должен быть 'Обычный' или 'Высокий'"
-            )
-        return value
 
 
 class TaskStatusUpdate(BaseModel):
@@ -94,6 +76,15 @@ class TaskResponse(BaseModel):
     priority: str
     time: str
 
+class TaskStepResponse(BaseModel):
+    id: int
+    task_id: str
+    step_type: str
+    status: str
+    order_index: int
+    started_at: datetime | None
+
+    model_config = ConfigDict(from_attributes=True)
 
 class EventResponse(BaseModel):
     id: int
@@ -102,8 +93,18 @@ class EventResponse(BaseModel):
     detail: str
     tone: str
 
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MapResponse(BaseModel):
+    id: str
+    name: str
+    floor: int
+    image_url: str
+
+    model_config = ConfigDict(from_attributes=True)
 
 class RealtimeUpdate(BaseModel):
     type: str = "update"
-    robots: list[RobotResponse]
+    robots: list[dict]
     tasks: list[TaskResponse]
