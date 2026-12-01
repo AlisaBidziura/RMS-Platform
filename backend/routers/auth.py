@@ -1,11 +1,14 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from dependencies import FAKE_TOKEN
 from models import User
 from schemas import LoginRequest, LoginResponse
+from services.security import (
+    create_access_token,
+    verify_password,
+)
 
 
 router = APIRouter(tags=["Авторизация"])
@@ -20,17 +23,23 @@ async def login(
         select(User).where(User.username == payload.login)
     )
 
-    if not user:
-        user = User(
-            username=payload.login,
-            role="Диспетчер",
-            hashed_password="",
+    if not user or not verify_password(
+        payload.password,
+        user.hashed_password,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Неверный логин или пароль",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-        db.add(user)
-        await db.commit()
+
+    token = create_access_token(
+        username=user.username,
+        role=user.role,
+    )
 
     return LoginResponse(
         user=user.username,
         role=user.role,
-        token=FAKE_TOKEN,
+        token=token,
     )
