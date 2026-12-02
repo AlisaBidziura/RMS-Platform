@@ -1,23 +1,22 @@
+from pathlib import Path
 
 import pytest_asyncio
-
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-from sqlalchemy.engine import URL
-from main import app, get_db
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from database import get_db
+from main import app
 from models import Base
-# Если нужно, запустить отдельно, без основных тестов, то чтобы импортировалась нормально запускай в папке бэкенда
+
 
 @pytest_asyncio.fixture
-async def test_engine(tmp_path):
-    db_file = tmp_path / "test.db"
-
-    database_url = URL.create(
-        "sqlite+aiosqlite",
-        database=str(db_file),
+async def test_engine(tmp_path: Path):
+    """Create an isolated SQLite database for each test."""
+    database_path = (tmp_path / "test.db").as_posix()
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{database_path}",
+        connect_args={"check_same_thread": False, "timeout": 10},
     )
-
-    engine = create_async_engine(database_url)
 
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
@@ -26,14 +25,14 @@ async def test_engine(tmp_path):
 
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.drop_all)
-
     await engine.dispose()
 
 
 @pytest_asyncio.fixture
 async def test_session_factory(test_engine):
     return async_sessionmaker(
-        test_engine,
+        bind=test_engine,
+        class_=AsyncSession,
         expire_on_commit=False,
     )
 
@@ -42,7 +41,6 @@ async def test_session_factory(test_engine):
 async def db_session(test_session_factory):
     async with test_session_factory() as session:
         yield session
-        await session.rollback()
 
 
 @pytest_asyncio.fixture
@@ -51,7 +49,7 @@ async def client(test_session_factory):
         async with test_session_factory() as session:
             yield session
 
-    previous_overrides = app.dependency_overrides.copy()
+    previous_override = app.dependency_overrides.get(get_db)
     app.dependency_overrides[get_db] = override_get_db
 
     transport = ASGITransport(app=app)
@@ -60,8 +58,10 @@ async def client(test_session_factory):
         async with AsyncClient(
             transport=transport,
             base_url="http://test",
-        ) as async_client:
-            yield async_client
+        ) as test_client:
+            yield test_client
     finally:
-        app.dependency_overrides.clear()
-        app.dependency_overrides.update(previous_overrides)
+        if previous_override is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous_override

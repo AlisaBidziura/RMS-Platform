@@ -8,7 +8,10 @@ async def test_get_robots_one(client, db_session):
         id='robot_01',
         name='Test Robot',
         type='cleaner',
-        model='Autoxing X1'
+        model='Autoxing X1',
+        battery=100,
+        status='available',
+        floor=1
     )
     db_session.add(robot)
     await db_session.commit()
@@ -18,9 +21,9 @@ async def test_get_robots_one(client, db_session):
                                 'type':'cleaner', 'model':'Autoxing X1',
                                 'battery': 100, 'status': 'available', 'floor': 1, 'task':None}]
 async def test_get_robots_multiple(client, db_session):
-    robot3 = Robot(id='robot_03', name='Test Robot', type='cleaner', model='Autoxing X1')
-    robot1 = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
-    robot2 = Robot(id='robot_02', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot3 = Robot(id='robot_03', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
+    robot1 = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
+    robot2 = Robot(id='robot_02', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     db_session.add(robot3)
     db_session.add(robot1)
     db_session.add(robot2)

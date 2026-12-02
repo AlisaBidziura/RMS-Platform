@@ -3,7 +3,7 @@ import asyncio
 from models import Robot, Task
 from sqlalchemy import func, select
 async def test_create_task(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     db_session.add(robot)
     await db_session.commit()
     payload = {'title': 'Test task', 'kind': 'cleaning', 'robotId': 'robot_01', 'zone': 'Floor 1'}
@@ -35,7 +35,7 @@ async def test_create_task_robot_not_found(client):
     assert response.status_code == 404
     assert response.json()['detail'] == 'Робот не найден'
 async def test_create_task_robot_unavailable(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', status='working')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='working', floor=1)
     db_session.add(robot)
     await db_session.commit()
     payload = {'title': 'Test task', 'kind': 'cleaning', 'robotId': 'robot_01', 'zone': 'Floor 1'}
@@ -47,9 +47,9 @@ async def test_create_task_robot_unavailable(client, db_session):
     ["Ожидает", "В работе", "Требует внимания"]
 )
 async def test_create_task_robot_has_active_task(client, db_session, task_status):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     task = Task(id='T-001', title='Existing task', kind='cleaning', robot_id='robot_01',
-                zone='Floor 1', status=task_status, time='12:00')
+                zone='Floor 1', status=task_status, priority='Обычный', time='12:00')
     db_session.add(robot)
     db_session.add(task)
     await db_session.commit()
@@ -60,7 +60,7 @@ async def test_create_task_robot_has_active_task(client, db_session, task_status
     res = await db_session.scalar(select(func.count()).select_from(Task))
     assert res == 1
 async def test_create_task_blank_title(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     db_session.add(robot)
     await db_session.commit()
     payload = {'title': '   ', 'kind': 'cleaning', 'robotId': 'robot_01', 'zone': 'Floor 1'}
@@ -72,7 +72,7 @@ async def test_create_task_blank_title(client, db_session):
     ['kind', 'robotId', 'zone'],
 )
 async def test_create_task_blank_other_fields(client, db_session, field):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     db_session.add(robot)
     await db_session.commit()
     payload = {
@@ -89,7 +89,7 @@ async def test_create_task_blank_other_fields(client, db_session, field):
     )
     assert response.status_code == 422
 async def test_create_task_high_priority(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     db_session.add(robot)
     await db_session.commit()
     payload = {'title': 'Test task', 'kind': 'cleaning', 'robotId': 'robot_01', 'zone': 'Floor 1', 'priority': 'Высокий'}
@@ -102,7 +102,7 @@ async def test_create_task_high_priority(client, db_session):
 
 
 async def test_create_task_invalid_priority(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     db_session.add(robot)
     await db_session.commit()
     payload = {
@@ -123,7 +123,10 @@ async def test_create_task_without_title(client, db_session):
         id='robot_01',
         name='Test Robot',
         type='cleaner',
-        model='Autoxing X1'
+        model='Autoxing X1',
+        battery=100,
+        status='available',
+        floor=1,
     )
     db_session.add(robot)
     await db_session.commit()
@@ -143,7 +146,10 @@ async def test_create_task_title_too_long(client, db_session):
         id='robot_01',
         name='Test Robot',
         type='cleaner',
-        model='Autoxing X1'
+        model='Autoxing X1',
+        battery=100,
+        status='available',
+        floor=1,
     )
     db_session.add(robot)
     await db_session.commit()
@@ -181,9 +187,9 @@ async def test_create_task_invalid_auth(client, headers):
     )
     assert response.status_code == 401
 async def test_cancel_running_task(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', status='working', task='Existing task')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='working', floor=1, task='Existing task')
     task = Task(id='T-001', title='Existing task', kind='cleaning', robot_id='robot_01',
-                zone='Floor 1', status='В работе', time='12:00')
+                zone='Floor 1', status='В работе', priority='Обычный', time='12:00')
     db_session.add(robot)
     db_session.add(task)
     await db_session.commit()
@@ -195,9 +201,9 @@ async def test_cancel_running_task(client, db_session):
     assert robot.status == 'available'
     assert task.status == 'Отменена'
 async def test_complete_running_task(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', status='working', task='Existing task')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='working', floor=1, task='Existing task')
     task = Task(id='T-001', title='Existing task', kind='cleaning', robot_id='robot_01',
-                zone='Floor 1', status='В работе', time='12:00')
+                zone='Floor 1', status='В работе', priority='Обычный', time='12:00')
     db_session.add(robot)
     db_session.add(task)
     await db_session.commit()
@@ -209,10 +215,10 @@ async def test_complete_running_task(client, db_session):
     assert task.status == 'Завершена'
     assert robot.status == 'available'
 async def test_start_task_robot_unavailable(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', status='working',
-                  task='Existing task')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='working',
+                  floor=1, task='Existing task')
     task = Task(id='T-001', title='Existing task', kind='cleaning', robot_id='robot_01',
-                zone='Floor 1', status='Ожидает', time='12:00')
+                zone='Floor 1', status='Ожидает', priority='Обычный', time='12:00')
     db_session.add(robot)
     db_session.add(task)
     await db_session.commit()
@@ -224,10 +230,10 @@ async def test_start_task_robot_unavailable(client, db_session):
     assert robot.status == 'working'
 @pytest.mark.parametrize('terminal_status', ['Завершена', 'Отменена'])
 async def test_terminal_task_cannot_change_status(client, db_session, terminal_status):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     task = Task(
         id='T-001', title='Existing task', kind='cleaning', robot_id='robot_01',
-        zone='Floor 1', status=terminal_status, time='12:00',
+        zone='Floor 1', status=terminal_status, priority='Обычный', time='12:00',
     )
     db_session.add(robot)
     db_session.add(task)
@@ -245,10 +251,10 @@ async def test_terminal_task_cannot_change_status(client, db_session, terminal_s
 
 
 async def test_cancel_task_idempotent(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', status='working',
-                  task='Existing task')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='working',
+                  floor=1, task='Existing task')
     task = Task(id='T-001', title='Existing task', kind='cleaning', robot_id='robot_01',
-                zone='Floor 1', status='В работе', time='12:00')
+                zone='Floor 1', status='В работе', priority='Обычный', time='12:00')
     db_session.add(robot)
     db_session.add(task)
     await db_session.commit()
@@ -264,7 +270,7 @@ async def test_cancel_task_idempotent(client, db_session):
     assert robot.task is None
 @pytest.mark.concurrency
 async def test_concurrent_task_creation(client, db_session):
-    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1')
+    robot = Robot(id='robot_01', name='Test Robot', type='cleaner', model='Autoxing X1', battery=100, status='available', floor=1)
     db_session.add(robot)
     await db_session.commit()
     payload_a = {
