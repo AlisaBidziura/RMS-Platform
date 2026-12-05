@@ -6,10 +6,10 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from database import SessionLocal, engine
-from models import Base, Map, Robot, Task, TaskStep, User
+from models import Base, Map, Robot, Task, User
 from routers import (
     admin,
     auth,
@@ -41,7 +41,7 @@ ALLOWED_ORIGINS = [
 
 async def initialize_users(db):
     default_users = [
-        ("dispatcher", "Диспетчер"),
+        ("employee", "Сотрудник"),
         ("engineer", "Инженер"),
         ("admin", "Администратор"),
     ]
@@ -61,6 +61,21 @@ async def initialize_users(db):
             )
 
     await db.flush()
+
+    employee = await db.scalar(
+        select(User).where(User.username == "employee")
+    )
+
+    # Переводим старые учётные записи диспетчеров в роль сотрудника.
+    await db.execute(
+        update(User)
+        .where(User.role == "Диспетчер")
+        .values(role="Сотрудник")
+    )
+
+    await db.flush()
+
+    return employee
 
 
 async def initialize_maps(db):
@@ -102,8 +117,8 @@ async def initialize_robots_and_tasks(db):
     if existing_robots:
         return
 
-    dispatcher = await db.scalar(
-        select(User).where(User.username == "dispatcher")
+    employee = await db.scalar(
+        select(User).where(User.username == "employee")
     )
 
     now = datetime.now()
@@ -188,7 +203,7 @@ async def initialize_robots_and_tasks(db):
         status="В работе",
         priority="Высокий",
         time=now.strftime("%H:%M"),
-        author_id=dispatcher.id,
+        author_id=employee.id,
         created_at=now,
         started_at=now,
     )
@@ -225,7 +240,6 @@ async def initialize_database():
         await initialize_maps(db)
         await initialize_robots_and_tasks(db)
         await initialize_task_counter(db)
-
         await db.commit()
 
 
@@ -251,7 +265,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="RMS - Robot Management System",
     description="API для управления парком автономных роботов",
-    version="4.0.0",
+    version="4.1.0",
     lifespan=lifespan,
 )
 
@@ -283,7 +297,7 @@ async def root():
     return {
         "name": "Robot Management System",
         "status": "online",
-        "version": "4.0.0",
+        "version": "4.1.0",
         "docs": "/docs",
         "websocket": "/ws",
     }

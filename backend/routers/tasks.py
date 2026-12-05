@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from dependencies import get_current_user, require_role
-from models import Robot, Task, TaskStep, User
+from models import Robot, Task, User
 from schemas import (
     TaskCreate,
     TaskResponse,
@@ -46,12 +46,8 @@ ACTIVE_STATUSES = {
     "Требует внимания",
 }
 
-TASK_CREATORS = ["Диспетчер", "Сотрудник"]
-TASK_EDITORS = ["Диспетчер", "Сотрудник"]
-
-
-def format_time() -> str:
-    return datetime.now().strftime("%H:%M")
+TASK_CREATORS = ["Сотрудник", "Администратор"]
+TASK_EDITORS = ["Сотрудник", "Администратор"]
 
 
 @router.get("", response_model=list[TaskResponse])
@@ -137,7 +133,7 @@ async def create_task(
             zone=task_data.zone,
             status="Ожидает",
             priority=task_data.priority,
-            time=format_time(),
+            time=datetime.now().strftime("%H:%M"),
             author_id=current_user.id,
             created_at=datetime.now(),
             started_at=None,
@@ -193,27 +189,41 @@ async def update_task(
             detail="Задача не найдена",
         )
 
-    if (
-        current_user.role == "Сотрудник"
-        and task.author_id != current_user.id
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="Сотрудник может изменять только свои задачи",
-        )
-
     old_status = task.status
 
+    # Повторный запрос с тем же статусом не меняет задачу.
     if old_status == new_status:
         return task_to_dict(task)
 
-    if old_status in TERMINAL_STATUSES:
+    is_admin = current_user.role == "Администратор"
+    is_employee = current_user.role == "Сотрудник"
+
+    if is_employee:
+        if task.author_id != current_user.id:
+            raise HTTPException(
+                status_code=403,
+                detail="Сотрудник может изменять только свои задачи",
+            )
+
+        if new_status != "Отменена":
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "Сотрудник может только отменять свои задачи. "
+                    "Для подтверждения груза используйте отдельную операцию"
+                ),
+            )
+
+        if old_status in TERMINAL_STATUSES:
+            raise HTTPException(
+                status_code=400,
+                detail="Нельзя отменить завершенную или отмененную задачу",
+            )
+
+    elif not is_admin:
         raise HTTPException(
-            status_code=400,
-            detail=(
-                "Нельзя изменить статус завершенной "
-                "или отмененной задачи"
-            ),
+            status_code=403,
+            detail="Недостаточно прав для изменения задачи",
         )
 
     robot = await db.get(Robot, task.robot_id)
@@ -229,11 +239,8 @@ async def update_task(
                 detail="Робот недоступен",
             )
 
-    if new_status == "В работе":
-        task.status = "В работе"
-        
-        # перед поиском активных шагов создание шагов, если их ещё нет
         steps = await get_task_steps(db, task.id)
+
         if not steps:
             await create_task_steps(db, task)
 
@@ -243,6 +250,8 @@ async def update_task(
             if step.status == "В работе"
         ]
 
+        task.status = "В работе"
+
         if not active_steps:
             next_step = await start_next_step(db, task)
 
@@ -251,15 +260,9 @@ async def update_task(
                 if robot:
                     robot.status = "available"
                     robot.task = None
-                await finish_all_steps(
-                    db,
-                    task.id,
-                    "Завершена",
-                )
             elif robot:
                 robot.status = "working"
                 robot.task = task.title
-
         elif robot:
             robot.status = "working"
             robot.task = task.title
@@ -323,3 +326,102 @@ async def update_task(
     await db.refresh(task)
 
     return task_to_dict(task)
+
+
+@router.post("/{task_id}/confirm-load")
+async def confirm_task_load(
+    task_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(
+        require_role(["Сотрудник", "Администратор"])
+    ),
+):
+    task = await db.get(Task, task_id)
+
+    if not task:
+        raise HTTPException(
+            status_code=404,
+            detail="Задача не найдена",
+        )
+
+    if (
+        current_user.role == "Сотрудник"
+        and task.author_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Можно подтверждать груз только своих задач",
+        )
+
+    if task.status in TERMINAL_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail="Нельзя подтверждать груз завершенной или отмененной задачи",
+        )
+
+    steps = await get_task_steps(db, task.id)
+
+    if not steps:
+        raise HTTPException(
+            status_code=409,
+            detail="У задачи отсутствуют шаги выполнения",
+        )
+
+    load_step = next(
+        (
+            step for step in steps
+            if step.step_type == "WAIT_LOAD"
+        ),
+        None,
+    )
+
+    if load_step is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Для этой задачи не предусмотрен этап загрузки",
+        )
+
+    if load_step.status == "Завершена":
+        return {
+            "success": True,
+            "message": "Груз уже подтвержден",
+            "task": task_to_dict(task),
+        }
+
+    if load_step.status != "В работе":
+        raise HTTPException(
+            status_code=409,
+            detail="Сейчас задача не ожидает подтверждения груза",
+        )
+
+    load_step.status = "Завершена"
+
+    next_step = await start_next_step(db, task)
+
+    robot = await db.get(Robot, task.robot_id)
+
+    if next_step is None:
+        task.status = "Завершена"
+
+        if robot:
+            robot.status = "available"
+            robot.task = None
+    elif robot:
+        robot.status = "working"
+        robot.task = task.title
+
+    await create_event(
+        db,
+        f"Груз подтвержден для задачи {task.id}",
+        f"Подтверждение выполнил пользователь {current_user.username}",
+        "success",
+    )
+
+    await db.commit()
+    await db.refresh(task)
+
+    return {
+        "success": True,
+        "message": "Груз успешно подтвержден",
+        "task": task_to_dict(task),
+    }
