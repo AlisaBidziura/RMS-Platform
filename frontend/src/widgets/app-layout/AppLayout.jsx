@@ -8,7 +8,7 @@ export function AppLayout({ userName, role, onLogout, pathname, onOpenNotificati
     <div className="app-shell">
       <Sidebar userName={userName} role={role} onLogout={onLogout} />
       <main className="main-area">
-        <Header pathname={pathname} onOpenNotifications={onOpenNotifications} />
+        <Header userName={userName} role={role} onLogout={onLogout} pathname={pathname} onOpenNotifications={onOpenNotifications} />
         <div className="page-content">{children}</div>
         <Footer />
       </main>

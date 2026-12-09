@@ -1,12 +1,14 @@
 import { Bell } from 'lucide-react'
-import { demoEvents as events } from '../../../entities/event/index.js'
+import { useEvents } from '../../../entities/event/useEvents.js'
 import { Badge, PageHeading } from '../../../shared/ui/index.js'
 
 export function NotificationsPage() {
+  const { status, events } = useEvents()
   return <>
       <PageHeading eyebrow="ЦЕНТР СОБЫТИЙ" title="Уведомления" description="События, требующие внимания оператора." />
       <div className="panel">
-        <div className="events-list notification-list">{events.map((e, i) => <div className="event-row" key={i}>
+        <div className="events-list notification-list">{!events.length && <p role="status">{status === 'loading' ? 'Загрузка событий…' : status === 'error' ? 'Не удалось загрузить события' : 'Событий пока нет'}</p>}
+          {events.map(e => <div className="event-row" key={e.id}>
             <div className={`event-mark ${e.tone}`}>
               <Bell size={15} />
             </div>
