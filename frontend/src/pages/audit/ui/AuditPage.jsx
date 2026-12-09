@@ -1,25 +1,11 @@
 import { FileText } from 'lucide-react'
-import { demoEvents as events } from '../../../entities/event/index.js'
+import { useEvents } from '../../../entities/event/useEvents.js'
 import { Badge, PageHeading } from '../../../shared/ui/index.js'
 
-export function AuditPage({
-  tasks
-}) {
-  const rows = [...events.map((e, i) => ({
-    id: `EV-${100 + i}`,
-    time: e.time,
-    action: e.title,
-    details: e.detail,
-    kind: 'Событие'
-  })), ...tasks.slice(0, 3).map(t => ({
-    id: t.id,
-    time: t.time,
-    action: `Задача: ${t.title}`,
-    details: `Статус: ${t.status}`,
-    kind: 'Задача'
-  }))];
+export function AuditPage() {
+  const result = useEvents()
   return <>
-      <PageHeading eyebrow="КОНТРОЛЬ И ПРОЗРАЧНОСТЬ" title="Журнал действий" description="Последние события и операции в демонстрационной системе." action={<button className="secondary-button" onClick={() => window.print()}><FileText size={16} /> Экспорт / печать</button>} />
+      <PageHeading eyebrow="КОНТРОЛЬ И ПРОЗРАЧНОСТЬ" title="Журнал действий" description="Последние события и операции на сервере." action={<button className="secondary-button" onClick={() => window.print()}><FileText size={16} /> Экспорт / печать</button>} />
       <div className="panel table-panel">
         <div className="table-wrap">
           <table>
@@ -32,14 +18,18 @@ export function AuditPage({
                 <th>ID</th>
               </tr>
             </thead>
-            <tbody>{rows.map(r => <tr key={r.id}>
+            <tbody>
+              {result.events.length === 0 && <tr><td colSpan={5} role="status">
+                {result.status === 'loading' ? 'Загрузка журнала…' : result.status === 'error' ? 'Не удалось загрузить журнал.' : 'Событий пока нет.'}
+              </td></tr>}
+              {result.events.map(r => <tr key={r.id}>
                 <td>{r.time}</td>
                 <td>
-                  <b>{r.action}</b>
+                  <b>{r.title}</b>
                 </td>
-                <td>{r.details}</td>
+                <td>{r.detail}</td>
                 <td>
-                  <Badge tone={r.kind === 'Задача' ? 'blue' : 'gray'}>{r.kind}</Badge>
+                  <Badge tone="gray">Событие</Badge>
                 </td>
                 <td>{r.id}</td>
               </tr>)}</tbody>
