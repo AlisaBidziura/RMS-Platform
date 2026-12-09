@@ -14,6 +14,13 @@ def robot_to_dict(robot: Robot) -> dict:
     }
 
 
+def robot_to_realtime_dict(robot: Robot) -> dict:
+    data = robot_to_dict(robot)
+    data["x"] = robot.x
+    data["y"] = robot.y
+    return data
+
+
 def task_to_dict(task: Task) -> dict:
     return {
         "id": task.id,

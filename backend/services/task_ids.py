@@ -1,6 +1,6 @@
 import re
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,31 +10,44 @@ from models import Task, TaskIdCounter
 COUNTER_NAME = "tasks"
 
 
-async def initialize_task_counter(db: AsyncSession) -> None:
+async def initialize_task_counter(
+    db: AsyncSession,
+) -> None:
     task_ids = (
         await db.scalars(select(Task.id))
     ).all()
 
-    existing_numbers = [
+    numbers = [
         int(match.group(1))
         for task_id in task_ids
         if (match := re.fullmatch(r"T-(\d+)", task_id))
     ]
 
-    initial_value = max([107, *existing_numbers])
+    initial_value = max([107, *numbers])
 
     statement = (
         sqlite_insert(TaskIdCounter)
-        .values(name=COUNTER_NAME, value=initial_value)
-        .on_conflict_do_nothing(index_elements=["name"])
+        .values(
+            name=COUNTER_NAME,
+            value=initial_value,
+        )
+        .on_conflict_do_update(
+            index_elements=["name"],
+            set_={
+                "value": func.max(
+                    TaskIdCounter.value,
+                    initial_value,
+                )
+            },
+        )
     )
 
     await db.execute(statement)
 
 
-async def generate_task_id(db: AsyncSession) -> str:
-    await initialize_task_counter(db)
-
+async def generate_task_id(
+    db: AsyncSession,
+) -> str:
     statement = (
         update(TaskIdCounter)
         .where(TaskIdCounter.name == COUNTER_NAME)
@@ -43,6 +56,6 @@ async def generate_task_id(db: AsyncSession) -> str:
     )
 
     result = await db.execute(statement)
-    next_number = result.scalar_one()
+    number = result.scalar_one()
 
-    return f"T-{next_number}"
+    return f"T-{number}"
