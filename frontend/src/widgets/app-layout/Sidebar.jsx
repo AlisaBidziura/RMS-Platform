@@ -39,7 +39,7 @@ export function Sidebar({ userName, role, onLogout }) {
           <Wifi size={16} />
         </div>
         <div className="user-mini">
-          <div className="avatar">DM</div>
+          <div className="avatar">{userName.slice(0, 2).toUpperCase()}</div>
           <div className="user-info"><b>{userName}</b><small>{role}</small></div>
           <button className="icon-button" title="Выйти" onClick={onLogout}>
             <LogOut size={17} />

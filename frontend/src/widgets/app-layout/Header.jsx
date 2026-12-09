@@ -1,7 +1,7 @@
-import { Bell } from 'lucide-react'
+import { Bell, LogOut } from 'lucide-react'
 import { getPageTitle } from './navigation.js'
 
-export function Header({ pathname, onOpenNotifications }) {
+export function Header({ pathname, onOpenNotifications, userName, role, onLogout }) {
   return (
     <header className="topbar">
       <div className="breadcrumbs">
@@ -10,11 +10,24 @@ export function Header({ pathname, onOpenNotifications }) {
         <b>{getPageTitle(pathname)}</b>
       </div>
       <div className="top-actions">
-        <div className="system-status"><span className="online-dot" /> Система работает</div>
-        <button className="icon-button notification-button" onClick={onOpenNotifications}>
-          <Bell size={18} /><i />
+        <button className="icon-button notification-button" aria-label="Уведомления" onClick={onOpenNotifications}>
+          <Bell size={18} />
         </button>
-        <div className="top-avatar">DM</div>
+        <details className="header-profile" onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+        }} onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary').focus()
+          }
+        }}>
+          <summary className="top-avatar" aria-label="Профиль">{userName.slice(0, 2).toUpperCase()}</summary>
+          <div className="header-profile-panel">
+            <b>{userName}</b>
+            <small>{role}</small>
+            <button type="button" className="secondary-button" onClick={onLogout}><LogOut size={16} /> Выйти</button>
+          </div>
+        </details>
       </div>
     </header>
   )

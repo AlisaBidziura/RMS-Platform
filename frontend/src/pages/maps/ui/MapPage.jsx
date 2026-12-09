@@ -1,17 +1,40 @@
+import { API_BASE_URL } from '../../../shared/config/api.js'
 import { useEffect, useRef, useState } from 'react'
-import { Bot, Play, Pause, Search, PanelRightClose, PanelRightOpen, Maximize2, Minimize2, MapPin, MapPinOff, ArrowUpRight, X, Battery, Layers } from 'lucide-react'
+import { Bot, Search, PanelRightClose, PanelRightOpen, Maximize2, Minimize2, MapPin, MapPinOff, ArrowUpRight, X, Battery, Layers } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { Badge, PageHeading } from '../../../shared/ui/index.js'
 import { statusClass, statusNames } from '../../../entities/robot/index.js'
-import { demoMapSource, getMapMarker } from '../../../entities/map/index.js'
+import { getMapMarker } from '../../../entities/map/index.js'
 import { FloorMap } from '../../../widgets/floor-map/index.js'
 import { useMapData } from '../model/useMapData.js'
 import { filterMapRobots } from '../model/mapRobotFilter.js'
 
-// Пока RMS не предоставляет карты, источник выбран явно. При ошибке API демоданные не подставляются.
-const mapSource = demoMapSource
+import { request } from '../../../shared/config/client.js'
+import { demoMaps } from '../../../entities/map/model/demoMaps.js'
 
-function RobotPanel({ robots, visibleRobots, map, positions, selected, onSelect, query, setQuery, statusFilter, setStatusFilter, isDemo }) {
+const apiMapSource = {
+  mode: 'api',
+  async getMaps({ signal }) {
+    const response = await request('/api/maps', { signal })
+    const maps = await response.json()
+    return Promise.all(maps.map(({ id, name, floor, image_url }) => {
+      const plan = demoMaps.find(item => String(item.floor) === String(floor))
+      if (plan) return { ...plan, uid: id, name, floor }
+      if (!image_url?.startsWith('/static/maps/')) throw new Error('Нет плана этажа')
+      const image = new Image()
+      image.src = API_BASE_URL + image_url
+      return image.decode().then(() => ({
+        uid: id, name, floor, imageUrl: image.src,
+        width: image.naturalWidth, height: image.naturalHeight,
+        originX: 0, originY: 0, resolution: 1,
+      }))
+    }))
+  },
+  // RobotResponse сообщает только этаж.
+  async getPositions() { return [] },
+}
+
+function RobotPanel({ robots, visibleRobots, map, positions, selected, onSelect, query, setQuery, statusFilter, setStatusFilter }) {
   const selectedPosition = selected && getMapMarker(map, positions.get(selected.id))
   const battery = Number.isFinite(selected?.battery) ? Math.max(0, Math.min(100, selected.battery)) : null
   return (
@@ -27,7 +50,7 @@ function RobotPanel({ robots, visibleRobots, map, positions, selected, onSelect,
           <option value="all">Все статусы</option>
           {Object.entries(statusNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        <small>В списке {visibleRobots.length} из {robots.length} · фильтры не скрывают маркеры</small>
+        <small>В списке {visibleRobots.length} из {robots.length}</small>
       </div>
       <div className="map-object-list">
         {visibleRobots.length === 0 && <p className="map-list-empty">{robots.length === 0 ? 'На этаже нет роботов.' : 'По заданным фильтрам ничего не найдено.'}</p>}
@@ -49,17 +72,16 @@ function RobotPanel({ robots, visibleRobots, map, positions, selected, onSelect,
           <p>{selected.id} · этаж {map.floor}</p>
           <div className="map-battery-label"><span><Battery size={16} /> Заряд</span><strong>{battery === null ? 'Нет данных' : `${battery}%`}</strong></div>
           {battery !== null && <div className="map-battery-track" role="progressbar" aria-label="Заряд робота" aria-valuemin={0} aria-valuemax={100} aria-valuenow={battery}><div className={battery < 20 ? 'low' : ''} style={{ width: `${battery}%` }} /></div>}
-          <div className="map-position-note">{selectedPosition ? <MapPin size={17} /> : <MapPinOff size={17} />}<span>{!selectedPosition ? 'Позиция недоступна' : selected.status === 'offline' ? (isDemo ? 'Последняя демонстрационная позиция. Робот не в сети.' : 'Последняя известная позиция. Робот не в сети.') : isDemo ? 'Демонстрационная позиция' : 'Позиция доступна'}</span></div>
+          <div className="map-position-note">{selectedPosition ? <MapPin size={17} /> : <MapPinOff size={17} />}<span>{!selectedPosition ? 'Позиция недоступна' : selected.status === 'offline' ? 'Последняя известная позиция. Робот не в сети.' : 'Позиция доступна'}</span></div>
           <NavLink className="secondary-button full-width" to={`/robots/${selected.id}`}>Карточка робота <ArrowUpRight size={15} /></NavLink>
-        </> : <p className="map-selection-empty">Выберите робота на плане или в списке, чтобы посмотреть его состояние.</p>}
+        </> : <p className="map-selection-empty">Выберите робота в списке, чтобы посмотреть его состояние.</p>}
       </div>
     </aside>
   )
 }
 
 export function MapPage({ robots, floor, setFloor }) {
-  const [motionEnabled, setMotionEnabled] = useState(false)
-  const { status, maps, positions, error, positionStatus, retry } = useMapData(mapSource, robots, motionEnabled)
+  const { status, maps, positions, error, positionStatus, retry } = useMapData(apiMapSource, robots, false)
   const [selection, setSelection] = useState(null)
   const [selectedMapId, setSelectedMapId] = useState(null)
   const [query, setQuery] = useState('')
@@ -69,11 +91,10 @@ export function MapPage({ robots, floor, setFloor }) {
   const [fullscreenError, setFullscreenError] = useState('')
   const workspaceRef = useRef(null)
   const map = maps.find(item => item.uid === selectedMapId && String(item.floor) === String(floor)) || maps.find(item => String(item.floor) === String(floor)) || maps[0]
-  const isDemo = mapSource.mode === 'demo'
+
   const onFloor = map ? robots.filter(robot => String(robot.floor) === String(map.floor)) : []
   const mapPositions = new Map(positions.filter(position => position?.mapId === map?.uid).map(position => [position.robotId, position]))
   const selected = selection && selection.mapId === map?.uid ? onFloor.find(robot => robot.id === selection.robotId) : null
-  const missingPositions = onFloor.filter(robot => !getMapMarker(map, mapPositions.get(robot.id))).length
   const visibleRobots = filterMapRobots(onFloor, query, statusFilter)
 
   useEffect(() => {
@@ -113,27 +134,22 @@ export function MapPage({ robots, floor, setFloor }) {
         <div ref={workspaceRef} className={`map-layout map-workspace${sideVisible ? '' : ' map-side-hidden'}`}>
           <section className="panel map-panel" aria-label="План этажа">
             <div className="map-toolbar">
-              <div className="map-toolbar-title"><div className="map-title-icon"><Layers size={20} /></div><div><b>План помещения · {map.name}</b><small>{isDemo ? 'Демо-карта · позиции не получены от роботов' : 'Карта помещения'}</small></div></div>
+              <div className="map-toolbar-title"><div className="map-title-icon"><Layers size={20} /></div><div><b>План помещения · {map.name}</b><small>Роботы сгруппированы по этажам</small></div></div>
               <div className="map-toolbar-actions">
-                {isDemo && <button className="map-motion-button" type="button" aria-pressed={motionEnabled} disabled={positionStatus === 'loading'} onClick={() => setMotionEnabled(value => !value)}>{motionEnabled ? <Pause size={15} /> : <Play size={15} />}{motionEnabled ? 'Остановить тест' : 'Тест движения'}</button>}
                 <button className="map-icon-button" type="button" title={sideVisible ? 'Скрыть панель роботов' : 'Показать панель роботов'} aria-label={sideVisible ? 'Скрыть панель роботов' : 'Показать панель роботов'} aria-expanded={sideVisible} aria-controls={sideVisible ? 'map-robot-panel' : undefined} onClick={() => setSideVisible(value => !value)}>{sideVisible ? <PanelRightClose size={19} /> : <PanelRightOpen size={19} />}</button>
                 <button className="map-icon-button" type="button" title={fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'} aria-label={fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'} aria-pressed={fullscreen} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button>
               </div>
             </div>
             <div className="map-subtoolbar">
               <div className="floor-switch" role="group" aria-label="Выбор этажа">{maps.map(item => <button key={item.uid} type="button" className={map.uid === item.uid ? 'selected' : ''} aria-pressed={map.uid === item.uid} onClick={() => selectMap(item)}>{item.name}</button>)}</div>
-              <div className="map-summary"><span>Роботов <strong>{onFloor.length}</strong></span><span>На карте <strong>{onFloor.length - missingPositions}</strong></span>{missingPositions > 0 && <span>Без позиции <strong>{missingPositions}</strong></span>}</div>
+              <div className="map-summary"><span>Роботов <strong>{onFloor.length}</strong></span></div>
             </div>
             {positionStatus === 'loading' && <p className="map-telemetry-message" role="status">Загрузка координат роботов…</p>}
             {positionStatus === 'error' && <div className="map-telemetry-message is-error" role="alert"><span>Обновление координат недоступно. На карте могут оставаться последние полученные позиции.</span><button type="button" className="secondary-button" onClick={retry}>Повторить</button></div>}
             {fullscreenError && <p className="map-fullscreen-error" role="alert">{fullscreenError}</p>}
-            <FloorMap key={`${map.uid}:${map.imageUrl}`} map={map} robots={onFloor} positions={mapPositions} selectedId={selected?.id} onSelect={selectRobot} isDemo={isDemo} />
-            <div className="map-legend">
-              <span><i className="map-status-dot working" /> В работе</span><span><i className="map-status-dot available" /> Свободен</span><span><i className="map-status-dot charging" /> Зарядка</span><span><i className="map-status-dot warning" /> Внимание</span><span><i className="map-status-dot offline" /> Не в сети</span>
-              {isDemo && <span className="map-demo-note"><Badge tone="amber" dot>Демо</Badge>{motionEnabled ? 'Тест движения, не связан с задачами' : 'Тестовые координаты'}</span>}
-            </div>
+            <FloorMap key={`${map.uid}:${map.imageUrl}`} map={map} robots={onFloor} positions={mapPositions} selectedId={selected?.id} onSelect={selectRobot} />
           </section>
-          {sideVisible && <RobotPanel robots={onFloor} visibleRobots={visibleRobots} map={map} positions={mapPositions} selected={selected} onSelect={selectRobot} query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} isDemo={isDemo} />}
+          {sideVisible && <RobotPanel robots={onFloor} visibleRobots={visibleRobots} map={map} positions={mapPositions} selected={selected} onSelect={selectRobot} query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />}
         </div>
       )}
     </>

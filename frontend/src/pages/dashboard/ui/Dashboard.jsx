@@ -1,5 +1,5 @@
 import { Activity, Bot, Boxes, Clock3, FileText, Plus, Zap, BatteryCharging } from 'lucide-react'
-import { demoEvents as events } from '../../../entities/event/index.js'
+import { useEvents } from '../../../entities/event/useEvents.js'
 import { Badge, PageHeading, SectionHeader, StatCard } from '../../../shared/ui/index.js'
 import { statusNames, statusClass } from '../../../entities/robot/index.js'
 import { taskClass } from '../../../entities/task/index.js'
@@ -7,16 +7,16 @@ import { taskClass } from '../../../entities/task/index.js'
 export function Dashboard({
   robots,
   tasks,
-  notify,
   navigate
 }) {
   const active = tasks.filter(t => t.status === 'В работе').length;
+  const { status, events } = useEvents()
   return <>
-      <PageHeading eyebrow="ПОНЕДЕЛЬНИК, 19 ОКТЯБРЯ" title="Обзор системы" description="Сводка по роботам, задачам и состоянию инфраструктуры." action={<button className="secondary-button" onClick={() => notify('Отчёт подготовлен в демонстрационном режиме')}><FileText size={17} /> Экспорт отчёта</button>} />
+      <PageHeading eyebrow={new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })} title="Обзор системы" description="Сводка по роботам, задачам и состоянию инфраструктуры." action={<button className="secondary-button" onClick={() => window.print()}><FileText size={17} /> Печать отчёта</button>} />
       <div className="stats-grid">
-        <StatCard label="Всего роботов" value={robots.length} change="+2 за месяц" icon={Bot} tone="blue" foot="в системе" />
+        <StatCard label="Всего роботов" value={robots.length} change="Всего" icon={Bot} tone="blue" foot="в системе" />
         <StatCard label="Активные задачи" value={active} change="В работе" icon={Activity} tone="violet" foot={`${tasks.filter(t => t.status === 'Ожидает').length} ожидают запуска`} />
-        <StatCard label="Средний заряд" value={`${Math.round(robots.reduce((a, r) => a + r.battery, 0) / robots.length)}%`} change="Норма" icon={BatteryCharging} tone="green" foot="по всем роботам" />
+        <StatCard label="Средний заряд" value={robots.length ? `${Math.round(robots.reduce((a, r) => a + r.battery, 0) / robots.length)}%` : '—'} change="Среднее" icon={BatteryCharging} tone="green" foot="по всем роботам" />
         <StatCard label="Требуют внимания" value={robots.filter(r => r.status === 'warning').length} change="Проверить" icon={Zap} tone="red" foot="роботы и оборудование" />
       </div>
       <div className="dashboard-grid">
@@ -74,7 +74,7 @@ export function Dashboard({
         </div>
         <div className="panel tasks-panel">
           <SectionHeader title="Активные задачи" link="Все задачи" onClick={() => navigate('/tasks')} />
-          <div className="task-list">{tasks.slice(0, 4).map(t => <div className="task-row" key={t.id}>
+          <div className="task-list">{tasks.filter(t => t.status === 'В работе').slice(0, 4).map(t => <div className="task-row" key={t.id}>
               <div className={`task-type-icon ${t.kind === 'Доставка' ? 'violet' : 'green'}`}>{t.kind === 'Доставка' ? <Boxes size={18} /> : <Activity size={18} />}</div>
               <div className="task-row-info">
                 <b>{t.title}</b>
@@ -97,7 +97,8 @@ export function Dashboard({
       </div>
       <div className="panel events-panel">
         <SectionHeader title="Последние события" link="Журнал действий" onClick={() => navigate('/audit')} />
-        <div className="events-list">{events.map((e, i) => <div className="event-row" key={i}>
+        <div className="events-list">{!events.length && <p role="status">{status === 'loading' ? 'Загрузка событий…' : status === 'error' ? 'Не удалось загрузить события' : 'Событий пока нет'}</p>}
+          {events.slice(0, 5).map(e => <div className="event-row" key={e.id}>
             <div className={`event-mark ${e.tone}`}>
               <Activity size={15} />
             </div>
