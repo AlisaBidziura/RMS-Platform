@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { Bot, Building2, ChevronDown, LogOut, Wifi } from 'lucide-react'
 import { navGroups } from './navigation.js'
 
-export function Sidebar({ userName, role, onLogout }) {
+export function Sidebar({ unread, userName, role, onLogout }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -26,7 +26,7 @@ export function Sidebar({ userName, role, onLogout }) {
               >
                 <Icon size={18} />
                 <span>{label}</span>
-                {path === '/notifications' && <i className="nav-dot" />}
+                {path === '/notifications' && unread > 0 && <i className="nav-dot" />}
               </NavLink>
             ))}
           </div>

@@ -9,6 +9,12 @@ export function Dashboard({
   tasks,
   navigate
 }) {
+  let end = 0
+  const segments = Object.entries({ working: '#4169e1', available: '#1aab7a', charging: '#e9ad48', warning: '#d95f5f', offline: '#94a3b8' }).map(([key, color]) => {
+    const start = end
+    end += 100 * robots.filter(r => r.status === key).length / (robots.length || 1)
+    return color + ' ' + start + '% ' + end + '%'
+  })
   const active = tasks.filter(t => t.status === 'В работе').length;
   const { status, events } = useEvents()
   return <>
@@ -23,13 +29,14 @@ export function Dashboard({
         <div className="panel fleet-panel">
           <SectionHeader title="Состояние парка" link="Все роботы" onClick={() => navigate('/robots')} />
           <div className="fleet-summary">
-            <div className="fleet-ring">
+            <div className="fleet-ring" style={{ background: robots.length ? 'conic-gradient(' + segments.join(',') + ')' : '#edf0f5' }}>
               <div>
                 <strong>{robots.length}</strong>
                 <small>роботов</small>
               </div>
             </div>
             <div className="fleet-legend">
+              <div><i className="legend-dot gray-bg" /><span>Не в сети</span><b>{robots.filter(r => r.status === 'offline').length}</b></div>
               <div>
                 <i className="legend-dot green-bg" />
                 <span>Свободны</span>
