@@ -1,11 +1,13 @@
+import { EventFilters } from '../../../entities/event/EventFilters.jsx'
 import { Bell } from 'lucide-react'
-import { useEvents } from '../../../entities/event/useEvents.js'
+import { useFilteredEvents } from '../../../entities/event/useEvents.js'
 import { Badge, PageHeading } from '../../../shared/ui/index.js'
 
 export function NotificationsPage() {
-  const { status, events } = useEvents()
+  const { status, events, controls } = useFilteredEvents()
   return <>
       <PageHeading eyebrow="ЦЕНТР СОБЫТИЙ" title="Уведомления" description="События, требующие внимания оператора." />
+      <EventFilters {...controls} />
       <div className="panel">
         <div className="events-list notification-list">{!events.length && <p role="status">{status === 'loading' ? 'Загрузка событий…' : status === 'error' ? 'Не удалось загрузить события' : 'Событий пока нет'}</p>}
           {events.map(e => <div className="event-row" key={e.id}>

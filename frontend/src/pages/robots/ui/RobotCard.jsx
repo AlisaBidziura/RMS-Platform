@@ -36,7 +36,7 @@ export function RobotCard({
       </div>
       <div className="robot-current-task">
         <small>Текущая активность</small>
-        <b>{r.task}</b>
+        <b>{r.task || 'Нет активной задачи'}</b>
       </div>
       <NavLink className="card-link" to={`/robots/${r.id}`}>Открыть карточку <ArrowUpRight size={15} /></NavLink>
     </div>;

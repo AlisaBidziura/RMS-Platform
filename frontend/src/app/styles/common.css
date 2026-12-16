@@ -7,7 +7,7 @@
 }
 
 .eyebrow {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.3px;
   color: #8090a7;
@@ -21,7 +21,7 @@
 }
 
 .page-heading p {
-  font-size: 12px;
+  font-size: 14px;
   color: #8994a5;
   margin: 0;
   line-height: 1.5;
@@ -35,7 +35,7 @@
   white-space: nowrap;
   border-radius: 8px;
   padding: 10px 14px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   transition: .15s;
 }
@@ -64,7 +64,7 @@
 
 .secondary-button.small {
   padding: 7px 10px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .full-width {
@@ -96,7 +96,7 @@
   justify-content: space-between;
   gap: 8px;
   color: #78869a;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .stat-icon {
@@ -143,7 +143,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 9px;
+  font-size: 12px;
   color: #9aa4b4;
 }
 
@@ -191,7 +191,7 @@
   background: transparent;
   border: 0;
   color: #526fe0;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   padding: 3px;
 }
