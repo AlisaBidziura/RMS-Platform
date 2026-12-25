@@ -1,15 +1,16 @@
 from datetime import datetime
 
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
+    text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-
 
 class Base(DeclarativeBase):
     pass
@@ -92,6 +93,16 @@ class Robot(Base):
 
 class Task(Base):
     __tablename__ = "tasks"
+    __table_args__ = (
+        Index(
+            "uq_tasks_active_robot",
+            "robotId",
+            unique=True,
+            sqlite_where=text(
+                "status IN ('Ожидает', 'В работе', 'Требует внимания')"
+            ),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(
         String(50),

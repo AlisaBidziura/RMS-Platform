@@ -23,7 +23,7 @@ from services.task_steps import (
     reset_active_steps,
     start_next_step,
 )
-
+from sqlalchemy.exc import IntegrityError
 
 router = APIRouter(prefix="/api/tasks", tags=["Задачи"])
 
@@ -83,6 +83,7 @@ async def get_steps(
         )
 
     return await get_task_steps(db, task_id)
+
 
 
 @router.post(
@@ -155,6 +156,22 @@ async def create_task(
         await db.refresh(task)
 
         return task_to_dict(task)
+
+    except IntegrityError as error:
+        await db.rollback()
+
+        error_message = str(error.orig).lower()
+
+        if (
+            "tasks.robotid" in error_message
+            or "uq_tasks_active_robot" in error_message
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="У робота уже есть активная задача",
+            ) from error
+
+        raise
 
     except Exception:
         await db.rollback()
