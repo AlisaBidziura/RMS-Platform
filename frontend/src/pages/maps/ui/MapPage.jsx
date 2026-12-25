@@ -1,7 +1,6 @@
-import { API_BASE_URL } from '../../../shared/config/api.js'
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Search, PanelRightClose, PanelRightOpen, Maximize2, Minimize2, MapPin, MapPinOff, ArrowUpRight, X, Battery, Layers } from 'lucide-react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { Badge, PageHeading } from '../../../shared/ui/index.js'
 import { statusClass, statusNames } from '../../../entities/robot/index.js'
 import { getMapMarker } from '../../../entities/map/index.js'
@@ -9,30 +8,7 @@ import { FloorMap } from '../../../widgets/floor-map/index.js'
 import { useMapData } from '../model/useMapData.js'
 import { filterMapRobots } from '../model/mapRobotFilter.js'
 
-import { request } from '../../../shared/config/client.js'
-import { demoMaps } from '../../../entities/map/model/demoMaps.js'
-
-const apiMapSource = {
-  mode: 'api',
-  async getMaps({ signal }) {
-    const response = await request('/api/maps', { signal })
-    const maps = await response.json()
-    return Promise.all(maps.map(({ id, name, floor, image_url }) => {
-      const plan = demoMaps.find(item => String(item.floor) === String(floor))
-      if (plan) return { ...plan, uid: id, name, floor }
-      if (!image_url?.startsWith('/static/maps/')) throw new Error('Нет плана этажа')
-      const image = new Image()
-      image.src = API_BASE_URL + image_url
-      return image.decode().then(() => ({
-        uid: id, name, floor, imageUrl: image.src,
-        width: image.naturalWidth, height: image.naturalHeight,
-        originX: 0, originY: 0, resolution: 1,
-      }))
-    }))
-  },
-  // RobotResponse сообщает только этаж.
-  async getPositions() { return [] },
-}
+import { robotPositions } from '../model/serverMaps.js'
 
 function RobotPanel({ robots, visibleRobots, map, positions, selected, onSelect, query, setQuery, statusFilter, setStatusFilter }) {
   const selectedPosition = selected && getMapMarker(map, positions.get(selected.id))
@@ -81,8 +57,9 @@ function RobotPanel({ robots, visibleRobots, map, positions, selected, onSelect,
 }
 
 export function MapPage({ robots, floor, setFloor }) {
-  const { status, maps, positions, error, positionStatus, retry } = useMapData(apiMapSource, robots, false)
-  const [selection, setSelection] = useState(null)
+  const { status, maps, error, retry } = useMapData()
+  const location = useLocation()
+  const [selection, setSelection] = useState(() => location.state?.robot ? { robotId: location.state.robot } : null)
   const [selectedMapId, setSelectedMapId] = useState(null)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -90,11 +67,13 @@ export function MapPage({ robots, floor, setFloor }) {
   const [fullscreen, setFullscreen] = useState(false)
   const [fullscreenError, setFullscreenError] = useState('')
   const workspaceRef = useRef(null)
-  const map = maps.find(item => item.uid === selectedMapId && String(item.floor) === String(floor)) || maps.find(item => String(item.floor) === String(floor)) || maps[0]
+  const [showRooms, setShowRooms] = useState(true)
+  const serverMap = maps.find(item => item.uid === selectedMapId && String(item.floor) === String(floor)) || maps.find(item => String(item.floor) === String(floor)) || maps[0]
 
+  const map = showRooms && serverMap?.rooms ? { ...serverMap, ...serverMap.rooms } : serverMap
   const onFloor = map ? robots.filter(robot => String(robot.floor) === String(map.floor)) : []
-  const mapPositions = new Map(positions.filter(position => position?.mapId === map?.uid).map(position => [position.robotId, position]))
-  const selected = selection && selection.mapId === map?.uid ? onFloor.find(robot => robot.id === selection.robotId) : null
+  const mapPositions = robotPositions(map, onFloor)
+  const selected = selection && (!selection.mapId || selection.mapId === map?.uid) ? onFloor.find(robot => robot.id === selection.robotId) : null
   const visibleRobots = filterMapRobots(onFloor, query, statusFilter)
 
   useEffect(() => {
@@ -142,12 +121,27 @@ export function MapPage({ robots, floor, setFloor }) {
             </div>
             <div className="map-subtoolbar">
               <div className="floor-switch" role="group" aria-label="Выбор этажа">{maps.map(item => <button key={item.uid} type="button" className={map.uid === item.uid ? 'selected' : ''} aria-pressed={map.uid === item.uid} onClick={() => selectMap(item)}>{item.name}</button>)}</div>
-              <div className="map-summary"><span>Роботов <strong>{onFloor.length}</strong></span></div>
+              <div className="map-summary">
+                {map.rooms && (
+                  <label className="map-room-toggle" title="Показать схему демо-этажа вместо исходной сетки">
+                    <input type="checkbox" checked={showRooms} onChange={event => setShowRooms(event.target.checked)} />
+                    Схема кабинетов
+                  </label>
+                )}
+                <span>Роботов <strong>{onFloor.length}</strong></span>
+              </div>
             </div>
-            {positionStatus === 'loading' && <p className="map-telemetry-message" role="status">Загрузка координат роботов…</p>}
-            {positionStatus === 'error' && <div className="map-telemetry-message is-error" role="alert"><span>Обновление координат недоступно. На карте могут оставаться последние полученные позиции.</span><button type="button" className="secondary-button" onClick={retry}>Повторить</button></div>}
             {fullscreenError && <p className="map-fullscreen-error" role="alert">{fullscreenError}</p>}
-            <FloorMap key={`${map.uid}:${map.imageUrl}`} map={map} robots={onFloor} positions={mapPositions} selectedId={selected?.id} onSelect={selectRobot} />
+            {map.failed ? (
+              <div className="floor-map floor-map-message" role="alert">
+                Не удалось загрузить план «{map.name}».
+                <button type="button" className="secondary-button" onClick={retry}>Повторить</button>
+              </div>
+            ) : !map.imageUrl ? (
+              <div className="floor-map floor-map-message" role="status">Загрузка плана…</div>
+            ) : (
+              <FloorMap key={`${map.uid}:${map.imageUrl}`} map={map} robots={onFloor} positions={mapPositions} selectedId={selected?.id} onSelect={selectRobot} />
+            )}
           </section>
           {sideVisible && <RobotPanel robots={onFloor} visibleRobots={visibleRobots} map={map} positions={mapPositions} selected={selected} onSelect={selectRobot} query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />}
         </div>

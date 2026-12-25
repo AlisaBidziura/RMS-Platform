@@ -33,12 +33,12 @@
 }
 
 .assistant-chat-header b {
-  font-size: 12px;
+  font-size: 14px;
   color: #344056;
 }
 
 .assistant-chat-header small {
-  font-size: 9px;
+  font-size: 12px;
   color: #929dad;
   margin-top: 5px;
 }
@@ -65,7 +65,7 @@
 }
 
 .chat-message p {
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
   margin: 0;
   padding: 11px 13px;
@@ -108,7 +108,7 @@
   border-radius: 20px;
   padding: 7px 9px;
   color: #6b7b96;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .chat-suggestions button:hover {
@@ -129,7 +129,7 @@
   border: 1px solid #e0e6ef;
   border-radius: 8px;
   padding: 10px;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .chat-input .primary-button {

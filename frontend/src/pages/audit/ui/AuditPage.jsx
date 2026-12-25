@@ -1,11 +1,13 @@
+import { EventFilters } from '../../../entities/event/EventFilters.jsx'
 import { FileText } from 'lucide-react'
-import { useEvents } from '../../../entities/event/useEvents.js'
+import { useFilteredEvents } from '../../../entities/event/useEvents.js'
 import { Badge, PageHeading } from '../../../shared/ui/index.js'
 
 export function AuditPage() {
-  const result = useEvents()
+  const result = useFilteredEvents()
   return <>
       <PageHeading eyebrow="КОНТРОЛЬ И ПРОЗРАЧНОСТЬ" title="Журнал действий" description="Последние события и операции на сервере." action={<button className="secondary-button" onClick={() => window.print()}><FileText size={16} /> Экспорт / печать</button>} />
+      <EventFilters {...result.controls} />
       <div className="panel table-panel">
         <div className="table-wrap">
           <table>
@@ -29,7 +31,7 @@ export function AuditPage() {
                 </td>
                 <td>{r.detail}</td>
                 <td>
-                  <Badge tone="gray">Событие</Badge>
+                  <Badge tone={r.tone === 'warning' ? 'red' : r.tone === 'success' ? 'green' : 'gray'}>{r.tone === 'warning' ? 'Внимание' : r.tone === 'success' ? 'Успешно' : 'Информация'}</Badge>
                 </td>
                 <td>{r.id}</td>
               </tr>)}</tbody>

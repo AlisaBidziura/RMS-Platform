@@ -1,3 +1,4 @@
+import { ResetPanel } from './ResetPanel.jsx'
 import { PageHeading } from '../../../shared/ui/index.js'
 
 export function SettingsPage({ role, userName }) {
@@ -9,5 +10,6 @@ export function SettingsPage({ role, userName }) {
       <div className="about-row"><span>Роль</span><b>{role}</b></div>
       <div className="about-row"><span>Авторизация</span><b>JWT</b></div>
     </section>
+    {role === 'Администратор' && <ResetPanel />}
   </>
 }
