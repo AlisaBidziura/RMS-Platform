@@ -64,8 +64,8 @@ API будет доступно по адресу http://localhost:8000.
 **Вход:**
 ```json
 {
-  "login": "dispatcher",
-  "password": "12345"
+  "login": "employee",
+  "password": "password123"
 }
 ```
 

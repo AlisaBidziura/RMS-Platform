@@ -98,7 +98,7 @@
     margin-top: 75px;
   }
   .login-copy h1 {
-    font-size: 34px;
+    font-size: 36px;
   }
   .login-form-wrap {
     padding: 45px 25px;
@@ -134,7 +134,7 @@
     margin-bottom: 20px;
   }
   .page-heading h1 {
-    font-size: 24px;
+    font-size: 26px;
   }
   .page-heading>.primary-button,.page-heading>.secondary-button {
     align-self: stretch;
@@ -146,17 +146,17 @@
     padding: 13px;
   }
   .stat-top {
-    font-size: 9px;
+    font-size: 12px;
   }
   .stat-icon {
     width: 30px;
     height: 30px;
   }
   .stat-value {
-    font-size: 24px;
+    font-size: 26px;
   }
   .stat-foot {
-    font-size: 8px;
+    font-size: 12px;
     flex-wrap: wrap;
   }
   .panel {
@@ -173,13 +173,13 @@
     height: 110px;
   }
   .fleet-ring strong {
-    font-size: 25px;
+    font-size: 27px;
   }
   .fleet-legend {
     min-width: 105px;
   }
   .fleet-legend>div {
-    font-size: 9px;
+    font-size: 12px;
   }
   .panel-divider {
     margin-left: -15px;
@@ -199,7 +199,7 @@
   }
   .filter-pills button {
     padding: 7px;
-    font-size: 9px;
+    font-size: 12px;
   }
   .result-count {
     width: 100%;
@@ -213,7 +213,7 @@
     margin: 10px;
   }
   .room {
-    font-size: 8px;
+    font-size: 12px;
   }
   .map-legend {
     padding: 0 13px 14px;
@@ -264,7 +264,7 @@
     gap: 8px;
   }
   .detail-stats strong {
-    font-size: 16px;
+    font-size: 18px;
   }
   .login-form-wrap {
     padding: 28px 22px;

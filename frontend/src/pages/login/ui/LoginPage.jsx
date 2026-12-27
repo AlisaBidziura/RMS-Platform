@@ -4,8 +4,10 @@ import { Bot, CheckCircle2, ShieldCheck, ArrowUpRight } from 'lucide-react'
 export function LoginPage({
   onLogin
 }) {
-  const [name, setName] = useState('dispatcher');
-  const [password, setPassword] = useState('demo123');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   return <div className="login-screen">
       <div className="login-decoration">
         <div className="login-orbit orbit-one" />
@@ -37,21 +39,26 @@ export function LoginPage({
           </div>
           <div className="form-heading">
             <h2>Добро пожаловать</h2>
-            <p>Войдите в демонстрационный контур</p>
+            <p>Войдите в систему</p>
           </div>
-          <form onSubmit={e => {
+          <form onSubmit={async e => {
           e.preventDefault();
-          if (name.trim() && password.trim()) onLogin(name.trim());
+          if (busy || !name.trim()) return
+          setBusy(true)
+          setError('')
+          try { await onLogin(name.trim(), password) }
+          catch (err) { setError(err instanceof TypeError ? 'Сервер недоступен' : err.message) }
+          finally { setBusy(false) }
         }}>
             <label>Логин<input value={name} onChange={e => setName(e.target.value)} placeholder="Введите логин" required /></label>
             <label>Пароль<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Введите пароль" required /></label>
-            <button className="primary-button full-width" type="submit">Войти в систему <ArrowUpRight size={17} /></button>
+            {error && <p role="alert">{error}</p>}
+            <button disabled={busy} className="primary-button full-width" type="submit">Войти в систему <ArrowUpRight size={17} /></button>
           </form>
           <div className="demo-note">
             <ShieldCheck size={16} />
-            <span>Демо-режим: подойдут любые непустые логин и пароль.</span>
+            <span>Используйте учётную запись RMS.</span>
           </div>
-          <p className="login-legal">Это прототип интерфейса. Настоящая авторизация не подключена.</p>
         </div>
       </div>
     </div>;

@@ -17,7 +17,7 @@ import { AuditPage } from '../../pages/audit/index.js'
 import { SettingsPage } from '../../pages/settings/index.js'
 
 export function AppRouter({
-  loggedIn, userName, role, setRole, onDemoRoleChange,
+  loggedIn, userName, role, live, owned, remember,
   onLogin, onLogout, robots, tasks, setTasks,
   query, setQuery, floor, setFloor, notify, toast,
 }) {
@@ -37,21 +37,23 @@ export function AppRouter({
       onOpenNotifications={() => navigate('/notifications')}
       toast={toast}
     >
+      {live && <div role="status" className="live-warning">{live}</div>}
+      {['/integrations','/routes','/assistant','/infrastructure'].includes(location.pathname) && <div className="demo-note">Демонстрационный раздел · данные не синхронизируются с сервером</div>}
       <Routes>
         <Route path="/dashboard" element={<Dashboard robots={robots} tasks={tasks} notify={notify} navigate={navigate} />} />
         <Route path="/robots" element={<RobotsPage robots={robots} query={query} setQuery={setQuery} notify={notify} />} />
-        <Route path="/robots/:id" element={<RobotDetail robots={robots} tasks={tasks} notify={notify} />} />
-        <Route path="/tasks" element={<TasksPage tasks={tasks} setTasks={setTasks} robots={robots} notify={notify} />} />
+        <Route path="/robots/:id" element={<RobotDetail role={role} setFloor={setFloor} robots={robots} tasks={tasks} notify={notify} />} />
+        <Route path="/tasks" element={<TasksPage owned={owned} remember={remember} role={role} tasks={tasks} setTasks={setTasks} robots={robots} notify={notify} />} />
         <Route path="/map" element={<MapPage robots={robots} floor={floor} setFloor={setFloor} notify={notify} />} />
         <Route path="/routes" element={<RoutesPage notify={notify} />} />
         <Route path="/analytics" element={<AnalyticsPage robots={robots} tasks={tasks} />} />
         <Route path="/infrastructure" element={<InfrastructurePage notify={notify} />} />
         <Route path="/integrations" element={<IntegrationsPage notify={notify} />} />
-        <Route path="/employees" element={<EmployeesPage role={role} setRole={onDemoRoleChange} notify={notify} />} />
+        <Route path="/employees" element={<EmployeesPage role={role} userName={userName} />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/assistant" element={<AssistantPage notify={notify} />} />
-        <Route path="/audit" element={<AuditPage tasks={tasks} />} />
-        <Route path="/settings" element={<SettingsPage role={role} setRole={setRole} notify={notify} />} />
+        <Route path="/audit" element={<AuditPage />} />
+        <Route path="/settings" element={<SettingsPage role={role} userName={userName} />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </AppLayout>

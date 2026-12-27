@@ -22,7 +22,7 @@
 }
 
 .integration-card>p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   color: #8b97a8;
   min-height: 32px;
@@ -44,7 +44,7 @@
   align-items: center;
   gap: 7px;
   color: #929dad;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .notice-panel {
@@ -59,12 +59,12 @@
 }
 
 .notice-panel b {
-  font-size: 11px;
+  font-size: 13px;
   color: #354b91;
 }
 
 .notice-panel p {
-  font-size: 10px;
+  font-size: 12px;
   color: #7383a5;
   line-height: 1.6;
   margin: 5px 0 0;
@@ -88,13 +88,13 @@
 }
 
 .infra-main h3 {
-  font-size: 12px;
+  font-size: 14px;
   margin: 0 0 5px;
   color: #344056;
 }
 
 .infra-main p {
-  font-size: 10px;
+  font-size: 12px;
   color: #919cad;
   margin: 0 0 9px;
 }
@@ -129,7 +129,7 @@
 }
 
 .role-banner p {
-  font-size: 10px;
+  font-size: 12px;
   color: #8b97a7;
   margin: 0;
 }

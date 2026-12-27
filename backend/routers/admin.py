@@ -3,18 +3,25 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from dependencies import require_auth
-from models import Robot, Task
+from dependencies import require_role
+from models import Robot, Task, TaskStep, User
 from services.events import create_event
 
 
-router = APIRouter(prefix="/api/admin", tags=["Администрирование"])
+router = APIRouter(
+    prefix="/api/admin",
+    tags=["Администрирование"],
+)
 
 
-@router.post("/reset", dependencies=[Depends(require_auth)])
+@router.post("/reset")
 async def reset_system(
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(
+        require_role(["Администратор"])
+    ),
 ):
+    await db.execute(delete(TaskStep))
     await db.execute(delete(Task))
 
     robots = (
@@ -25,11 +32,13 @@ async def reset_system(
         robot.battery = 100
         robot.status = "available"
         robot.task = None
+        robot.x = 0.0
+        robot.y = 0.0
 
     await create_event(
         db,
         "Система сброшена",
-        "Все роботы восстановлены, список задач очищен",
+        f"Сброс выполнен администратором {current_user.username}",
         "info",
     )
 
